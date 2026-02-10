@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Cetak Label A5 di A4 - Auto Generate</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.17.1/xlsx.full.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsbarcode@3.11.5/dist/JsBarcode.all.min.js"></script>
+  <style>
+    @page {
+      size: A4;
+      margin: 0;
+    }
+
+    body {
+      margin: 0;
+      padding: 20px;
+      font-family: 'Arial Black', Impact, sans-serif;
+      background-color: #f0f0f0;
+    }
+
+    .upload-section {
+      margin-bottom: 20px;
+    }
+
+    input[type="file"] {
+      padding: 10px;
+    }
+
+    button {
+      padding: 10px 20px;
+      font-size: 1em;
+      background-color: #4CAF50;
+      color: white;
+      border: none;
+      border-radius: 5px;
+      cursor: pointer;
+      margin-left: 10px;
+    }
+
+    .page {
+      width: 210mm;
+      height: 297mm;
+      display: flex;
+      flex-direction: column;
+      box-sizing: border-box;
+      background: white;
+      margin-bottom: 10px;
+    }
+
+    .label-a5 {
+      width: 210mm;
+      height: 148.5mm;
+      box-sizing: border-box;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      page-break-inside: avoid;
+    }
+
+    .label-box {
+      width: 180mm;
+      height: 120mm;
+      border: 2px solid black;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10mm;
+      box-sizing: border-box;
+    }
+
+    .kode-text {
+      font-size: 113pt;
+      font-weight: 950;
+      text-align: center;
+      width: 100%;
+      border-bottom: 2px solid black;
+    }
+
+    .bottom-section {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-top: 10px;
+    }
+
+    .lokasi {
+      font-size: 50pt;
+      font-weight: 900;
+    }
+
+    .barcode {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .barcode svg {
+      height: 60px;
+    }
+
+    .barcode-text {
+      font-size: 14pt;
+      font-family: Arial, sans-serif;
+      margin-top: 4px;
+    }
+
+    @media print {
+      .upload-section, .credit {
+        display: none;
+      }
+
+      .page {
+        page-break-after: always;
+      }
+    }
+
+    .credit {
+      position: fixed;
+      bottom: 10px;
+      right: 15px;
+      font-size: 12px;
+      color: gray;
+      font-family: Arial, sans-serif;
+      z-index: 999;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="upload-section">
+    <input type="file" id="excelFile" accept=".xlsx, .xls">
+    <button onclick="generateLabels()">Generate Labels</button>
+    <button onclick="window.print()">Print</button>
+  </div>
+
+  <div id="labelContainer"></div>
+
+  <script>
+    function generateLabels() {
+      const fileInput = document.getElementById('excelFile');
+      const file = fileInput.files[0];
+      if (!file) {
+        alert("Silakan upload file Excel terlebih dahulu.");
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheetName = workbook.SheetNames[0];
+        const sheet = workbook.Sheets[sheetName];
+        const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 });
+
+        const headers = jsonData[0];
+        const kodeIndex = headers.indexOf("KODE");
+        const lokasiIndex = headers.indexOf("LOKASI");
+
+        if (kodeIndex === -1 || lokasiIndex === -1) {
+          alert("Kolom 'KODE' dan 'LOKASI' harus ada di file Excel!");
+          return;
+        }
+
+        document.getElementById('labelContainer').innerHTML = '';
+
+        for (let i = 1; i < jsonData.length; i += 2) {
+          const page = document.createElement("div");
+          page.className = "page";
+
+          for (let j = 0; j < 2; j++) {
+            const row = jsonData[i + j];
+            if (row && row[kodeIndex] && row[lokasiIndex]) {
+              const kodeValue = row[kodeIndex];
+              const lokasiValue = row[lokasiIndex];
+              const label = document.createElement("div");
+              label.className = "label-a5";
+              const barcodeId = `barcode-${i + j}`;
+
+              label.innerHTML = `
+                <div class="label-box">
+                  <div class="kode-text">${kodeValue}</div>
+                  <div class="bottom-section">
+                    <div class="lokasi">${lokasiValue}</div>
+                    <div class="barcode">
+                      <svg id="${barcodeId}"></svg>
+                      <div class="barcode-text">${kodeValue}</div>
+                    </div>
+                  </div>
+                </div>
+              `;
+              page.appendChild(label);
+
+              // Generate barcode
+              setTimeout(() => {
+                JsBarcode(`#${barcodeId}`, kodeValue, {
+                  format: "CODE128",
+                  lineColor: "#000",
+                  width: 2,
+                  height: 60,
+                  displayValue: false
+                });
+              }, 0);
+            }
+          }
+
+          document.getElementById("labelContainer").appendChild(page);
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+  </script>
+
+  <div class="credit">
+    By Creator : Gustiar Dwi Saputra
+  </div>
+
+</body>
+</html>
